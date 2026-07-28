@@ -17,6 +17,7 @@
 """Tests for the restricted ``/internal/data_export`` endpoint."""
 
 from typing import Any
+from unittest.mock import MagicMock
 
 from pytest_mock import MockerFixture
 from sqlalchemy import text
@@ -24,6 +25,7 @@ from sqlalchemy.orm.session import Session
 
 from superset.app import SupersetApp
 from superset.extensions import appbuilder
+from superset.security.manager import SupersetSecurityManager
 from superset.views.internal import InternalDataExportView
 
 
@@ -39,6 +41,28 @@ def _seed(session: Session) -> None:
     session.execute(text("INSERT INTO reports (id, name) VALUES (1, 'alpha')"))
     session.execute(text("INSERT INTO reports (id, name) VALUES (2, 'beta')"))
     session.commit()
+
+
+def test_data_export_permission_is_admin_only() -> None:
+    """The export permission must not be handed to Gamma or Alpha by default.
+
+    ``sync_role_definitions`` grants every permission/view pair that is not
+    explicitly scoped, so a missing entry here would let any Gamma user dump
+    metadata-database tables through ``/internal/data_export``.
+    """
+    assert "InternalDataExportView" in SupersetSecurityManager.ADMIN_ONLY_VIEW_MENUS
+
+
+def test_data_export_pvm_is_not_granted_to_gamma_or_alpha(app_context: None) -> None:
+    """The export permission/view pair is rejected for both Gamma and Alpha."""
+    sm = SupersetSecurityManager(appbuilder)
+    pvm = MagicMock()
+    pvm.permission.name = "can_data_export"
+    pvm.view_menu.name = "InternalDataExportView"
+
+    assert sm._is_admin_only(pvm) is True
+    assert sm._is_gamma_pvm(pvm) is False
+    assert sm._is_alpha_pvm(pvm) is False
 
 
 def test_data_export_denies_unauthorized(

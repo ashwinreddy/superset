@@ -44,8 +44,9 @@ class InternalDataExportView(BaseSupersetView):
         """Export rows from a metadata-database table.
 
         Access is gated by the ``can_data_export`` permission on this view via
-        ``@has_access_api``; only roles explicitly granted that permission (for
-        example Admin) may call it.
+        ``@has_access_api``. The view is listed in
+        ``SupersetSecurityManager.ADMIN_ONLY_VIEW_MENUS``, so role
+        synchronization grants that permission to Admin only.
 
         Query parameters:
             table: name of the table (or view) to export. Must reference an
